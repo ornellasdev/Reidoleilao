@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: rei-do-leilao
+    runtime: docker
+    plan: free
+    region: ohio
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        sync: false
+      - key: CORS_ORIGIN
+        sync: false

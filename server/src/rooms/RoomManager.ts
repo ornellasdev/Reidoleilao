@@ -1570,16 +1570,20 @@ export class RoomManager {
         if (champion?.id === m.id) placement = 1;
         else if (placement <= 1) placement = 2;
 
-        this.rankedService.recordTournamentOutcome({
-          userId: m.userId,
-          roomCode: state.code,
-          mode: state.settings.mode,
-          isRanked: state.isRanked,
-          placement,
-          totalManagers: state.managers.length,
-          championName: champion?.name || 'Campeão',
-          teamOvr: chem.effectiveTeamOvr,
-        });
+        this.rankedService
+          .recordTournamentOutcome({
+            userId: m.userId,
+            roomCode: state.code,
+            mode: state.settings.mode,
+            isRanked: state.isRanked,
+            placement,
+            totalManagers: state.managers.length,
+            championName: champion?.name || 'Campeão',
+            teamOvr: chem.effectiveTeamOvr,
+          })
+          .catch((err) => {
+            console.error('Failed to record tournament outcome:', err);
+          });
       }
     }
 

@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
-import type { DatabaseSync } from 'node:sqlite';
 import { getTierForMmr, type RankedProfile, type UserPublic } from '@rei-do-leilao/shared';
+import type { DbAdapter } from '../db/database.js';
 
 const SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 30; // 30 days
 
@@ -18,78 +18,89 @@ function verifyPassword(password: string, stored: string): boolean {
 }
 
 export class AuthService {
-  constructor(private db: DatabaseSync) {}
+  constructor(private db: DbAdapter) {}
 
-  register(username: string, email: string, password: string): { user: UserPublic; token: string } {
+  async register(
+    username: string,
+    email: string,
+    password: string
+  ): Promise<{ user: UserPublic; token: string }> {
     const cleanName = username.trim().slice(0, 24);
     const cleanEmail = email.trim().toLowerCase();
     if (cleanName.length < 2) throw new Error('Nome de técnico deve ter pelo menos 2 caracteres.');
     if (!cleanEmail.includes('@')) throw new Error('E-mail inválido.');
     if (password.length < 4) throw new Error('Senha deve ter pelo menos 4 caracteres.');
 
-    const existing = this.db
-      .prepare('SELECT id FROM users WHERE LOWER(username) = LOWER(?) OR email = ?')
-      .get(cleanName, cleanEmail) as { id: string } | undefined;
+    const existing = await this.db.get<{ id: string }>(
+      'SELECT id FROM users WHERE LOWER(username) = LOWER(?) OR email = ?',
+      [cleanName, cleanEmail]
+    );
     if (existing) {
       throw new Error('Usuário ou e-mail já cadastrado.');
     }
 
     const userId = `usr-${crypto.randomUUID()}`;
     const now = Date.now();
-    this.db
-      .prepare('INSERT INTO users (id, username, email, password_hash, club_id, created_at) VALUES (?, ?, ?, ?, ?, ?)')
-      .run(userId, cleanName, cleanEmail, hashPassword(password), 'br-fla', now);
+    await this.db.run(
+      'INSERT INTO users (id, username, email, password_hash, club_id, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+      [userId, cleanName, cleanEmail, hashPassword(password), 'br-fla', now]
+    );
 
-    this.db
-      .prepare('INSERT INTO ranked_profiles (user_id, mmr, tier, wins, losses, titles, matches_played) VALUES (?, 1000, ?, 0, 0, 0, 0)')
-      .run(userId, getTierForMmr(1000).id);
+    await this.db.run(
+      'INSERT INTO ranked_profiles (user_id, mmr, tier, wins, losses, titles, matches_played) VALUES (?, 1000, ?, 0, 0, 0, 0)',
+      [userId, getTierForMmr(1000).id]
+    );
 
-    const token = this.createSession(userId);
-    const user = this.getUserById(userId)!;
+    const token = await this.createSession(userId);
+    const user = (await this.getUserById(userId))!;
     return { user, token };
   }
 
-  login(identifier: string, password: string): { user: UserPublic; token: string } {
+  async login(
+    identifier: string,
+    password: string
+  ): Promise<{ user: UserPublic; token: string }> {
     const clean = identifier.trim();
-    const row = this.db
-      .prepare('SELECT id, password_hash FROM users WHERE LOWER(username) = LOWER(?) OR email = LOWER(?)')
-      .get(clean, clean) as { id: string; password_hash: string } | undefined;
+    const row = await this.db.get<{ id: string; password_hash: string }>(
+      'SELECT id, password_hash FROM users WHERE LOWER(username) = LOWER(?) OR email = LOWER(?)',
+      [clean, clean]
+    );
 
     if (!row || !verifyPassword(password, row.password_hash)) {
       throw new Error('Credenciais inválidas.');
     }
 
-    const token = this.createSession(row.id);
-    const user = this.getUserById(row.id)!;
+    const token = await this.createSession(row.id);
+    const user = (await this.getUserById(row.id))!;
     return { user, token };
   }
 
-  logout(token: string): void {
-    this.db.prepare('DELETE FROM sessions WHERE token = ?').run(token);
+  async logout(token: string): Promise<void> {
+    await this.db.run('DELETE FROM sessions WHERE token = ?', [token]);
   }
 
-  getUserByToken(token: string | undefined): UserPublic | null {
+  async getUserByToken(token: string | undefined): Promise<UserPublic | null> {
     if (!token) return null;
-    const row = this.db
-      .prepare('SELECT user_id, expires_at FROM sessions WHERE token = ?')
-      .get(token) as { user_id: string; expires_at: number } | undefined;
+    const row = await this.db.get<{ user_id: string; expires_at: number | string }>(
+      'SELECT user_id, expires_at FROM sessions WHERE token = ?',
+      [token]
+    );
     if (!row) return null;
-    if (row.expires_at < Date.now()) {
-      this.db.prepare('DELETE FROM sessions WHERE token = ?').run(token);
+    if (Number(row.expires_at) < Date.now()) {
+      await this.db.run('DELETE FROM sessions WHERE token = ?', [token]);
       return null;
     }
     return this.getUserById(row.user_id);
   }
 
-  getUserById(userId: string): UserPublic | null {
-    const u = this.db
-      .prepare('SELECT id, username, email, club_id FROM users WHERE id = ?')
-      .get(userId) as { id: string; username: string; email: string; club_id: string } | undefined;
+  async getUserById(userId: string): Promise<UserPublic | null> {
+    const u = await this.db.get<{ id: string; username: string; email: string; club_id: string }>(
+      'SELECT id, username, email, club_id FROM users WHERE id = ?',
+      [userId]
+    );
     if (!u) return null;
 
-    const r = this.db
-      .prepare('SELECT user_id, mmr, tier, wins, losses, titles, matches_played FROM ranked_profiles WHERE user_id = ?')
-      .get(userId) as {
+    const r = await this.db.get<{
       user_id: string;
       mmr: number;
       tier: string;
@@ -97,19 +108,22 @@ export class AuthService {
       losses: number;
       titles: number;
       matches_played: number;
-    } | undefined;
+    }>(
+      'SELECT user_id, mmr, tier, wins, losses, titles, matches_played FROM ranked_profiles WHERE user_id = ?',
+      [userId]
+    );
 
-    const mmr = r?.mmr ?? 1000;
+    const mmr = Number(r?.mmr ?? 1000);
     const ranked: RankedProfile = {
       userId: u.id,
       username: u.username,
       clubId: u.club_id,
       mmr,
       tier: getTierForMmr(mmr).id,
-      wins: r?.wins ?? 0,
-      losses: r?.losses ?? 0,
-      titles: r?.titles ?? 0,
-      matchesPlayed: r?.matches_played ?? 0,
+      wins: Number(r?.wins ?? 0),
+      losses: Number(r?.losses ?? 0),
+      titles: Number(r?.titles ?? 0),
+      matchesPlayed: Number(r?.matches_played ?? 0),
     };
 
     return {
@@ -121,17 +135,18 @@ export class AuthService {
     };
   }
 
-  updateClub(userId: string, clubId: string): UserPublic | null {
-    this.db.prepare('UPDATE users SET club_id = ? WHERE id = ?').run(clubId, userId);
+  async updateClub(userId: string, clubId: string): Promise<UserPublic | null> {
+    await this.db.run('UPDATE users SET club_id = ? WHERE id = ?', [clubId, userId]);
     return this.getUserById(userId);
   }
 
-  private createSession(userId: string): string {
+  private async createSession(userId: string): Promise<string> {
     const token = crypto.randomBytes(32).toString('hex');
     const now = Date.now();
-    this.db
-      .prepare('INSERT INTO sessions (token, user_id, expires_at, created_at) VALUES (?, ?, ?, ?)')
-      .run(token, userId, now + SESSION_TTL_MS, now);
+    await this.db.run(
+      'INSERT INTO sessions (token, user_id, expires_at, created_at) VALUES (?, ?, ?, ?)',
+      [token, userId, now + SESSION_TTL_MS, now]
+    );
     return token;
   }
 }
