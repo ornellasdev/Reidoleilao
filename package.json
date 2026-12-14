@@ -1,0 +1,22 @@
+{
+  "name": "rei-do-leilao",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Rei do Leilão - Jogo web de leilão de futebol estratégico com multiplayer em tempo real",
+  "workspaces": [
+    "shared",
+    "server",
+    "client"
+  ],
+  "scripts": {
+    "dev": "concurrently -n SERVER,CLIENT -c green,yellow \"npm run dev --workspace=server\" \"npm run dev --workspace=client\"",
+    "build": "npm run build --workspace=shared && npm run build --workspace=server && npm run build --workspace=client",
+    "test": "vitest run",
+    "start": "npm run start --workspace=server"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2",
+    "typescript": "^5.8.2",
+    "vitest": "^3.1.1"
+  }
+}

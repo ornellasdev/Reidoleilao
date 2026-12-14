@@ -1,0 +1,115 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  body {
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: 'Archivo', system-ui, sans-serif;
+  }
+
+  .font-mono-num {
+    font-family: 'JetBrains Mono', monospace;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.royal-waves-bg {
+  background-color: #f3ce52;
+  background-image:
+    radial-gradient(circle at 20% 25%, rgba(255, 255, 255, 0.28) 0%, transparent 42%),
+    repeating-linear-gradient(
+      -12deg,
+      rgba(11, 59, 46, 0.045) 0px,
+      rgba(11, 59, 46, 0.045) 2px,
+      transparent 2px,
+      transparent 16px
+    );
+}
+
+.dark .royal-waves-bg {
+  background-color: #122a22;
+  background-image:
+    radial-gradient(circle at 25% 25%, rgba(242, 201, 76, 0.16) 0%, transparent 50%),
+    repeating-linear-gradient(
+      -12deg,
+      rgba(242, 201, 76, 0.06) 0px,
+      rgba(242, 201, 76, 0.06) 2px,
+      transparent 2px,
+      transparent 18px
+    );
+}
+
+.pitch-grass {
+  background:
+    repeating-linear-gradient(
+      90deg,
+      #145c38 0%,
+      #145c38 10%,
+      #115030 10%,
+      #115030 20%
+    );
+}
+
+.dark .pitch-grass {
+  background:
+    repeating-linear-gradient(
+      90deg,
+      #0e472b 0%,
+      #0e472b 10%,
+      #0b3a22 10%,
+      #0b3a22 20%
+    );
+}
+
+@keyframes stampSlam {
+  0% {
+    opacity: 0;
+    transform: scale(1.9) rotate(-14deg);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(0.95) rotate(-8deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(-8deg);
+  }
+}
+
+.animate-stamp {
+  animation: stampSlam 0.32s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes fallBill {
+  0% {
+    transform: translateY(-15vh) rotate(0deg);
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.95;
+  }
+  100% {
+    transform: translateY(115vh) rotate(320deg);
+    opacity: 0;
+  }
+}
+
+.animate-fall-bill {
+  animation: fallBill linear infinite;
+}
+
+@keyframes spinSlow {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-sunburst {
+  animation: spinSlow 24s linear infinite;
+}
