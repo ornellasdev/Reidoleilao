@@ -69,17 +69,3 @@ npm start
 ```
 
 ---
-
-## Deploy Grátis em Produção (Render + Supabase)
-
-O projeto já está pronto para rodar em um container Docker único no **Render** (WebSockets + Frontend estático) conectado ao **Supabase Postgres** (contas, sessões e Liga Ranqueada persistentes):
-
-1. **Banco de dados no Supabase (grátis):**
-   - Crie um projeto no [Supabase](https://supabase.com/).
-   - *(Opcional)* Cole o conteúdo de [`supabase/schema.sql`](./supabase/schema.sql) no **SQL Editor** (o servidor também cria as tabelas e índices automaticamente no boot).
-   - Em **Connect → Connection String (Pooler / Session mode)**, copie a URL PostgreSQL (`postgresql://postgres....:5432/postgres`).
-2. **Hospedagem no Render (grátis):**
-   - No [Render](https://render.com/), clique em **New → Blueprint** (ou **Web Service** via GitHub) e selecione este repositório (`render.yaml` já configura Docker e `/api/health`).
-   - Em **Environment Variables**, adicione `DATABASE_URL` com a string do Supabase (e opcionalmente `CORS_ORIGIN` com a URL final `.onrender.com`).
-   - Após o deploy, acesse sua URL pública e compartilhe o código da sala com os amigos!
-
